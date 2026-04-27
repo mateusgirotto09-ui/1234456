@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lancheria do Mateus</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <style>
+        .abas { display: flex; gap: 10px; padding: 15px 20px; justify-content: center; }
+        .aba-btn { padding: 12px 30px; border: 2px solid #e74c3c; background: white; border-radius: 30px; cursor: pointer; font-weight: bold; font-size: 1em; transition: all 0.3s; color: #e74c3c; }
+        .aba-btn.ativa { background: #e74c3c; color: white; }
+        .status-card { background: white; border-radius: 20px; padding: 30px; margin: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+        .timeline { position: relative; padding-left: 30px; }
+        .timeline::before { content: ''; position: absolute; left: 15px; top: 0; bottom: 0; width: 3px; background: #ddd; border-radius: 2px; }
+        .step { position: relative; margin-bottom: 20px; }
+        .step-icon { position: absolute; left: -30px; width: 33px; height: 33px; border-radius: 50%; background: #ddd; display: flex; align-items: center; justify-content: center; font-size: 16px; z-index: 1; }
+        .step.concluido .step-icon { background: #27ae60; }
+        .step.atual .step-icon { background: #f39c12; animation: pulse-step 2s infinite; }
+        @keyframes pulse-step { 0%,100%{box-shadow:0 0 0 0 rgba(243,156,18,0.4)}50%{box-shadow:0 0 0 10px rgba(243,156,18,0)} }
+        .step-texto { font-weight: bold; color: #999; }
+        .step.concluido .step-texto { color: #27ae60; }
+        .step.atual .step-texto { color: #f39c12; }
+        .step-hora { font-size: 0.8em; color: #bbb; margin-top: 2px; }
+        .divider { border-top: 2px dashed #eee; margin: 20px 0; }
+        .info-row { display: flex; justify-content: space-between; padding: 8px 0; color: #666; }
+        .info-row.total { font-size: 1.3em; font-weight: bold; color: #27ae60; border-top: 1px solid #eee; padding-top: 10px; }
+        .previsao { background: #ffeaa7; border-radius: 10px; padding: 15px; text-align: center; margin: 20px 0; font-weight: bold; color: #d63031; }
+        .busca-pedido { display: flex; gap: 10px; margin-bottom: 20px; }
+        .busca-pedido input { flex: 1; padding: 12px; border: 2px solid #ddd; border-radius: 10px; font-size: 1em; }
+        .busca-pedido button { background: #e74c3c; color: white; border: none; padding: 12px 20px; border-radius: 10px; cursor: pointer; font-weight: bold; }
+        .pedido-vazio { text-align: center; padding: 40px; color: #999; }
+        .campo-obrigatorio { color: #e74c3c; font-size: 0.8em; margin-left: 5px; }
+        .pedido-item { background: white; border-left: 5px solid #f39c12; padding: 15px; margin: 10px 0; border-radius: 10px; cursor: pointer; box-shadow: 0 2px 5px rgba(0,0,0,0.1); transition: transform 0.2s; }
+        .pedido-item:hover { transform: translateX(5px); }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Lancheria do Mateus</h1>
+        <p>Os melhores Xis e Torradas da cidade!</p>
+        <div class="status-badge">ABERTO AGORA</div>
+    </header>
+
+    <!-- ABAS -->
+    <div class="abas">
+        <button class="aba-btn ativa" onclick="trocarAba('cardapio', this)">📋 Cardápio</button>
+        <button class="aba-btn" onclick="trocarAba('pedidos', this)">📦 Meus Pedidos</button>
+    </div>
+
+    <!-- CARDÁPIO -->
+    <div id="abaCardapio">
+        <div class="categorias" id="categorias"></div>
+        <div class="produtos-grid" id="produtos"></div>
+    </div>
+
+    <!-- MEUS PEDIDOS -->
+    <div id="abaPedidos" style="display:none;">
+        <div class="status-card">
+            <h2 style="text-align:center;margin-bottom:15px;">📦 Meus Pedidos</h2>
+            <div class="busca-pedido">
+                <input type="tel" id="buscaTelefone" placeholder="Seu WhatsApp (com DDD)">
+                <button onclick="buscarMeusPedidos()">🔍 Ver pedidos</button>
+            </div>
+            <div id="listaPedidos"></div>
+        </div>
+    </div>
+
+    <!-- CARRINHO -->
+    <div class="carrinho-float" id="carrinhoFloat" style="display:none;">
+        <div class="carrinho-info">
+            <span class="carrinho-qtd" id="qtdItens">0 itens</span>
+            <span class="carrinho-total-text">R$ <span id="totalCarrinho">0.00</span></span>
+        </div>
+        <button class="btn-finalizar" onclick="abrirFinalizacao()">Finalizar Pedido</button>
+    </div>
+
+    <!-- MODAL -->
+    <div class="modal" id="modalFinalizacao">
+        <div class="modal-conteudo">
+            <div class="modal-header"><h2>Seu Pedido</h2><button class="btn-fechar" onclick="fecharModal()">X</button></div>
+            <div class="resumo-pedido" id="resumoPedido"></div>
+            
+            <div class="form-group">
+                <label>👤 Seu Nome <span class="campo-obrigatorio">*</span></label>
+                <input type="text" id="clienteNome" placeholder="Digite seu nome">
+            </div>
+            
+            <!-- TELEFONE OBRIGATÓRIO -->
+            <div class="form-group" style="border: 1px solid #e74c3c; padding: 10px; border-radius: 10px; background: #fff5f5;">
+                <label>📱 WhatsApp <span class="campo-obrigatorio">* OBRIGATÓRIO</span></label>
+                <input type="tel" id="clienteTelefone" placeholder="(51) 99999-9999" style="border-color:#e74c3c;">
+                <small style="color:#e74c3c;">Necessário para acompanhar seu pedido</small>
+            </div>
+            
+            <div class="form-group"><label>📍 Endereço de Entrega</label><input type="text" id="endereco" placeholder="Rua, número, bairro"></div>
+            <div class="form-group">
+                <label>💳 Forma de Pagamento</label>
+                <select id="formaPagamento" onchange="mostrarCampoDinheiro()">
+                    <option value="Pix">📱 Pix</option><option value="Dinheiro">💵 Dinheiro</option><option value="Cartao">💳 Cartão</option>
+                </select>
+            </div>
+            <div class="form-group" id="grupoDinheiro" style="display:none;"><label>💵 Valor em Dinheiro</label><input type="number" id="valorDinheiro" placeholder="Ex: 100.00" step="0.01"></div>
+            <div class="form-group" style="background:#f8f9fa;padding:10px;border-radius:10px;"><label>🚗 Taxa de Entrega</label><p style="font-size:1.2em;font-weight:bold;color:#e74c3c;">R$ <span id="taxaEntrega">0.00</span></p></div>
+            <div class="form-group"><label>📝 Observação</label><textarea id="observacao" rows="3" placeholder="Ex: Sem cebola..."></textarea></div>
+            <button class="btn-whatsapp" onclick="enviarPedidoWhatsApp()">📱 Enviar Pedido via WhatsApp</button>
+        </div>
+    </div>
+
+    <script>
+        // ============ VARIÁVEIS ============
+        let produtos = [], carrinho = [], config = {}, taxaEntrega = 0, pedidosCliente = [];
+
+        // ============ ABAS ============
+        function trocarAba(aba, btn) {
+            document.querySelectorAll('.aba-btn').forEach(b => b.classList.remove('ativa'));
+            btn.classList.add('ativa');
+            document.getElementById('abaCardapio').style.display = aba === 'cardapio' ? 'block' : 'none';
+            document.getElementById('abaPedidos').style.display = aba === 'pedidos' ? 'block' : 'none';
+        }
+
+        // ============ BUSCAR MEUS PEDIDOS ============
+        async function buscarMeusPedidos() {
+            const tel = document.getElementById('buscaTelefone').value.replace(/\D/g, '');
+            if (!tel || tel.length < 10) { alert('Digite seu WhatsApp completo com DDD!'); return; }
+            
+            try {
+                const res = await fetch('/api/pedidos/cliente/' + tel);
+                const pedidos = await res.json();
+                
+                if (pedidos.length === 0) {
+                    document.getElementById('listaPedidos').innerHTML = '<div class="pedido-vazio">Nenhum pedido encontrado para este telefone</div>';
+                    return;
+                }
+                
+                document.getElementById('listaPedidos').innerHTML = `
+                    <h3 style="margin:15px 0;">📋 Seus Pedidos (${pedidos.length})</h3>
+                    ${pedidos.map(p => {
+                        const emoji = { pendente: '🆕', preparando: '🍳', pronto: '✅', entregue: '🏁', cancelado: '❌' };
+                        const cor = { pendente: '#f39c12', preparando: '#3498db', pronto: '#27ae60', entregue: '#636e72', cancelado: '#e74c3c' };
+                        return `<div class="pedido-item" style="border-left-color:${cor[p.status]}" onclick="verStatusPedido(${p.id})">
+                            <div style="display:flex;justify-content:space-between;"><strong>${emoji[p.status]} Pedido #${p.id}</strong><span style="color:#27ae60;">R$ ${p.total.toFixed(2)}</span></div>
+                            <div style="color:#999;font-size:0.85em;">${new Date(p.data_hora).toLocaleString('pt-BR')} • ${p.status}</div>
+                        </div>`;
+                    }).join('')}`;
+            } catch(e) { document.getElementById('listaPedidos').innerHTML = '<div style="color:#e74c3c;text-align:center;">Erro ao buscar pedidos</div>'; }
+        }
+
+        // ============ VER STATUS DO PEDIDO ============
+        async function verStatusPedido(id) {
+            try {
+                const res = await fetch('/api/pedido/' + id + '/status');
+                const p = await res.json();
+                const sts = ['pendente', 'preparando', 'pronto', 'entregue', 'cancelado'];
+                const idx = sts.indexOf(p.status);
+                const steps = [
+                    { key: 'pendente', label: 'Pedido Confirmado', icon: '✅' },
+                    { key: 'preparando', label: 'Preparando', icon: '🍳' },
+                    { key: 'pronto', label: 'Pronto para Retirada', icon: '📦' },
+                    { key: 'entregue', label: 'Finalizado', icon: '🏁' }
+                ];
+                
+                let html = `<h3 style="text-align:center;">🍔 Pedido #${p.id}</h3><p style="text-align:center;color:#999;">${new Date(p.data_hora).toLocaleString('pt-BR')}</p>`;
+                
+                if (p.status === 'cancelado') {
+                    html += '<div style="text-align:center;color:#e74c3c;padding:20px;">❌ Pedido Cancelado</div>';
+                } else {
+                    html += '<div class="timeline">';
+                    steps.forEach((s, i) => {
+                        let cls = i < idx ? 'concluido' : i === idx ? 'atual' : '';
+                        let hora = i <= idx ? new Date(p.data_hora).toLocaleTimeString('pt-BR', {hour:'2-digit',minute:'2-digit'}) : '--:--';
+                        html += `<div class="step ${cls}"><div class="step-icon">${s.icon}</div><div class="step-texto">${s.label}</div><div class="step-hora">${hora}</div></div>`;
+                    });
+                    html += '</div>';
+                    if (idx < 3) html += `<div class="previsao">🚗 Previsão: <strong>${['30-40 min','15-25 min','5-10 min'][idx]}</strong></div>`;
+                }
+                
+                html += '<div class="divider"></div>';
+                p.itens.forEach(i => html += `<div class="info-row">📋 ${i.quantidade}x ${i.nome}</div>`);
+                html += `<div class="info-row total">💰 Total: R$ ${p.total.toFixed(2)}</div>`;
+                html += `<div class="info-row">💳 Pagamento: ${p.forma_pagamento || '--'}</div>`;
+                html += '<button onclick="buscarMeusPedidos()" style="background:#1a1a2e;color:white;border:none;padding:10px;border-radius:10px;width:100%;margin-top:10px;cursor:pointer;">⬅ Voltar</button>';
+                
+                document.getElementById('listaPedidos').innerHTML = html;
+            } catch(e) { document.getElementById('listaPedidos').innerHTML = '<div style="color:#e74c3c;">Erro ao carregar pedido</div>'; }
+        }
+
+        // ============ CARDÁPIO ============
+        async function iniciar() { await carregarConfig(); await carregarProdutos(); }
+        async function carregarConfig() {
+            try { const r = await fetch('/api/config'); config = await r.json(); taxaEntrega = config.taxa_entrega || 0; document.getElementById('taxaEntrega').textContent = taxaEntrega.toFixed(2); }
+            catch(e) { config = { telefone_whatsapp: '5551991730171' }; taxaEntrega = 0; }
+        }
+        async function carregarProdutos() {
+            try {
+                const r = await fetch('/api/cardapio'); produtos = await r.json();
+                if (!produtos.length) { document.getElementById('produtos').innerHTML = '<div style="text-align:center;color:white;padding:50px;"><h2>Nenhum produto</h2></div>'; return; }
+                renderizarCategorias(); renderizarProdutos();
+            } catch(e) { document.getElementById('produtos').innerHTML = '<div style="text-align:center;color:white;padding:50px;"><h2>Erro</h2></div>'; }
+        }
+        function renderizarCategorias() {
+            const cats = [...new Set(produtos.map(p => p.categoria))];
+            document.getElementById('categorias').innerHTML = `<button class="categoria-btn ativa" onclick="filtrarPorCategoria('todos', this)">Todos</button>${cats.map(c => `<button class="categoria-btn" onclick="filtrarPorCategoria('${c}', this)">${c}</button>`).join('')}`;
+        }
+        function filtrarPorCategoria(cat, btn) {
+            document.querySelectorAll('.categoria-btn').forEach(b => b.classList.remove('ativa')); btn.classList.add('ativa');
+            renderizarProdutos(cat === 'todos' ? produtos : produtos.filter(p => p.categoria === cat));
+        }
+        function renderizarProdutos(lista = produtos) {
+            document.getElementById('produtos').innerHTML = lista.map(p => `<div class="produto-card"><span class="produto-categoria">${p.categoria}</span><h3>${p.nome}</h3><p class="produto-descricao">${p.descricao || ''}</p><div class="produto-preco"><div><span class="preco-valor">R$ ${p.preco.toFixed(2)}</span>${p.estoque <= 5 ? '<span class="estoque-baixo">Ultimas!</span>' : ''}</div><button class="btn-adicionar" onclick="event.stopPropagation(); adicionarAoCarrinho(${p.id}, '${p.nome.replace(/'/g, "\\'")}', ${p.preco})">+ Adicionar</button></div></div>`).join('');
+        }
+        function adicionarAoCarrinho(id, nome, preco) {
+            const item = carrinho.find(i => i.id === id); if (item) item.quantidade++; else carrinho.push({id, nome, preco, quantidade: 1});
+            atualizarCarrinhoFloat(); const f = document.getElementById('carrinhoFloat'); f.style.transform = 'scale(1.05)'; setTimeout(() => f.style.transform = 'scale(1)', 200);
+        }
+        function removerDoCarrinho(id) { carrinho = carrinho.filter(i => i.id !== id); atualizarCarrinhoFloat(); }
+        function atualizarCarrinhoFloat() {
+            const f = document.getElementById('carrinhoFloat'); const q = carrinho.reduce((s,i) => s+i.quantidade,0); const t = carrinho.reduce((s,i) => s+(i.preco*i.quantidade),0);
+            if (q===0) f.style.display = 'none'; else { f.style.display = 'flex'; document.getElementById('qtdItens').textContent = q + (q===1?' item':' itens'); document.getElementById('totalCarrinho').textContent = t.toFixed(2); }
+        }
+        function mostrarCampoDinheiro() { document.getElementById('grupoDinheiro').style.display = document.getElementById('formaPagamento').value === 'Dinheiro' ? 'block' : 'none'; }
+        function abrirFinalizacao() {
+            if (carrinho.length===0) { alert('Adicione itens!'); return; }
+            const s = carrinho.reduce((x,i) => x+(i.preco*i.quantidade),0), t = s+taxaEntrega;
+            document.getElementById('resumoPedido').innerHTML = `<div style="font-weight:bold;">Subtotal: R$ ${s.toFixed(2)}</div><div style="color:#e74c3c;">Frete: R$ ${taxaEntrega.toFixed(2)}</div>${carrinho.map(i => `<div class="item-pedido"><span>${i.quantidade}x ${i.nome}</span><span>R$ ${(i.preco*i.quantidade).toFixed(2)}</span><button class="btn-remover" onclick="removerDoCarrinho(${i.id});abrirFinalizacao();">-</button></div>`).join('')}<div class="total-pedido">Total: R$ ${t.toFixed(2)}</div>`;
+            document.getElementById('modalFinalizacao').classList.add('ativo');
+        }
+        function fecharModal() { document.getElementById('modalFinalizacao').classList.remove('ativo'); }
+
+        // ============ ENVIAR PEDIDO (TELEFONE OBRIGATÓRIO) ============
+        async function enviarPedidoWhatsApp() {
+            const nome = document.getElementById('clienteNome').value.trim();
+            const telefone = document.getElementById('clienteTelefone').value.trim();
+            
+            if (!nome) { alert('Informe seu nome!'); return; }
+            if (!telefone || telefone.length < 10) { alert('📱 WhatsApp é OBRIGATÓRIO para acompanhar seu pedido!\n\nDigite seu número com DDD.'); document.getElementById('clienteTelefone').focus(); return; }
+            if (carrinho.length===0) { alert('Carrinho vazio!'); return; }
+
+            const s = carrinho.reduce((x,i) => x+(i.preco*i.quantidade),0), t = s+taxaEntrega;
+            const pag = document.getElementById('formaPagamento').value, vd = document.getElementById('valorDinheiro').value, end = document.getElementById('endereco').value;
+            let obs = document.getElementById('observacao').value;
+            if (end) obs = '📍'+end + (obs?' | '+obs:'');
+            if (pag==='Dinheiro' && vd) { const tr = parseFloat(vd)-t; obs += (obs?' | ':'') + '💵Troco: R$'+tr.toFixed(2); }
+            
+            const pedido = { cliente: nome, telefone: telefone, endereco: end, pagamento: pag, observacao: obs, taxa_entrega: taxaEntrega, subtotal: s, total: t, valor_dinheiro: vd, itens: carrinho.map(i => ({id:i.id, quantidade:i.quantidade, preco:i.preco})) };
+            
+            try {
+                const res = await fetch('/api/pedido', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(pedido) });
+                const r = await res.json();
+                const msg = montarMensagemWhatsApp(pedido, r.pedido_id);
+                window.open(`https://wa.me/5551991730171?text=${encodeURIComponent(msg)}`, '_blank');
+                carrinho=[]; atualizarCarrinhoFloat(); fecharModal();
+                alert('✅ Pedido #'+r.pedido_id+' enviado!\n\n📱 Acompanhe em: Meus Pedidos');
+            } catch(e) { alert('Erro ao processar pedido.'); }
+        }
+
+        function montarMensagemWhatsApp(p, pid) {
+            let m = `🍔 *NOVO PEDIDO #${pid}*\n⏰ ${new Date().toLocaleString('pt-BR')}\n--------------------------------\n\n👤 ${p.cliente}\n📱 ${p.telefone}\n`;
+            if (p.endereco) m += `📍 ${p.endereco}\n`;
+            m += '\n📋 *ITENS:*\n'; p.itens.forEach(i => m += `  ✅ ${i.quantidade}x - R$ ${(i.preco*i.quantidade).toFixed(2)}\n`);
+            m += `\n--------------------------------\n💰 Subtotal: R$ ${p.subtotal.toFixed(2)}\n🚗 Taxa: R$ ${p.taxa_entrega.toFixed(2)}\n💵 TOTAL: R$ ${p.total.toFixed(2)}\n💳 ${p.pagamento}\n`;
+            if (p.pagamento==='Dinheiro' && p.valor_dinheiro) { const tr = parseFloat(p.valor_dinheiro)-p.total; m += `💵 Valor: R$ ${parseFloat(p.valor_dinheiro).toFixed(2)}\n💲 Troco: R$ ${tr.toFixed(2)}\n`; }
+            if (p.observacao) m += `📝 ${p.observacao}\n`;
+            m += `\n--------------------------------\n🙏 Obrigado!\n📱 Acompanhe: ${window.location.origin}/pedido/${pid}`;
+            return m;
+        }
+
+        document.getElementById('modalFinalizacao').addEventListener('click', function(e) { if (e.target===this) fecharModal(); });
+        iniciar();
+    </script>
+</body>
+</html>

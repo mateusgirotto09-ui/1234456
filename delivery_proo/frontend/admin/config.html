@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Configurações - Admin</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', sans-serif; background: #f5f5f5; display: flex; min-height: 100vh; }
+        .sidebar { width: 250px; background: #1a1a2e; color: white; padding: 20px; position: fixed; height: 100vh; left: 0; top: 0; }
+        .sidebar h2 { color: #e74c3c; margin-bottom: 30px; }
+        .sidebar a { display: block; color: #ccc; text-decoration: none; padding: 12px 15px; border-radius: 10px; margin-bottom: 5px; }
+        .sidebar a:hover, .sidebar a.ativo { background: #e74c3c; color: white; }
+        .main { margin-left: 250px; padding: 30px; flex: 1; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
+        .btn-sair { background: #e74c3c; color: white; border: none; padding: 10px 20px; border-radius: 10px; cursor: pointer; }
+        .card { background: white; border-radius: 15px; padding: 25px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        .card h2 { margin-bottom: 20px; color: #1a1a2e; }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 5px; font-weight: bold; color: #666; }
+        .form-group input { width: 100%; padding: 12px; border: 2px solid #ddd; border-radius: 10px; font-size: 1em; }
+        .btn-salvar { background: #27ae60; color: white; border: none; padding: 12px 30px; border-radius: 10px; cursor: pointer; font-size: 1em; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="sidebar">
+        <h2>🍔 Painel Admin</h2>
+        <a href="/admin/dashboard">📊 Dashboard</a>
+        <a href="/admin/pedidos">🛒 Pedidos</a>
+        <a href="/admin/produtos">📝 Produtos</a>
+        <a href="/admin/estoque">📦 Estoque</a>
+        <a href="/admin/caixa">💰 Caixa</a>
+        <a href="/admin/venda-rapida">⚡ PDV</a>
+        <a href="/admin/config" class="ativo">⚙️ Config</a>
+    </div>
+
+    <div class="main">
+        <div class="header">
+            <h1>⚙️ Configurações</h1>
+            <button class="btn-sair" onclick="sair()">🚪 Sair</button>
+        </div>
+
+        <div class="card">
+            <h2>🚗 Taxa de Entrega</h2>
+            <div class="form-group">
+                <label>Valor Fixo (R$)</label>
+                <input type="number" id="taxaEntrega" placeholder="7.00" step="0.01" value="7.00">
+            </div>
+            <button class="btn-salvar" onclick="salvarConfig()">💾 Salvar</button>
+        </div>
+
+        <div class="card">
+            <h2>📱 WhatsApp</h2>
+            <div class="form-group">
+                <label>Número (com DDD)</label>
+                <input type="text" id="whatsapp" placeholder="5551991730171" value="5551991730171">
+            </div>
+            <div class="form-group">
+                <label>Nome da Loja</label>
+                <input type="text" id="nomeLoja" placeholder="Lancheria do Mateus" value="Lancheria do Mateus">
+            </div>
+            <button class="btn-salvar" onclick="salvarConfig()">💾 Salvar</button>
+        </div>
+    </div>
+
+    <script>
+        if (sessionStorage.getItem('admin_token') !== 'admin_autenticado') { window.location.href = '/admin'; }
+
+        async function carregarConfig() {
+            const res = await fetch('/api/config');
+            const config = await res.json();
+            document.getElementById('taxaEntrega').value = config.taxa_entrega || 7;
+            document.getElementById('whatsapp').value = config.telefone_whatsapp || '5551991730171';
+            document.getElementById('nomeLoja').value = config.nome_loja || 'Lancheria do Mateus';
+        }
+
+        async function salvarConfig() {
+            const dados = {
+                taxa_entrega: parseFloat(document.getElementById('taxaEntrega').value),
+                telefone_whatsapp: document.getElementById('whatsapp').value,
+                nome_loja: document.getElementById('nomeLoja').value
+            };
+            
+            await fetch('/api/admin/config', {
+                method: 'PUT',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(dados)
+            });
+            
+            alert('✅ Configurações salvas!');
+        }
+
+        function sair() { sessionStorage.removeItem('admin_token'); window.location.href = '/admin'; }
+
+        carregarConfig();
+    </script>
+</body>
+</html>

@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Admin</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', sans-serif; background: #f5f5f5; display: flex; min-height: 100vh; }
+        .sidebar { width: 250px; background: #1a1a2e; color: white; padding: 20px; position: fixed; height: 100vh; left: 0; top: 0; }
+        .sidebar h2 { color: #e74c3c; margin-bottom: 30px; font-size: 1.5em; }
+        .sidebar a { display: block; color: #ccc; text-decoration: none; padding: 12px 15px; border-radius: 10px; margin-bottom: 5px; transition: all 0.3s; font-size: 1.1em; }
+        .sidebar a:hover, .sidebar a.ativo { background: #e74c3c; color: white; }
+        .main { margin-left: 250px; padding: 30px; flex: 1; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
+        .header h1 { color: #1a1a2e; }
+        .btn-sair { background: #e74c3c; color: white; border: none; padding: 10px 20px; border-radius: 10px; cursor: pointer; }
+        .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; margin-bottom: 30px; }
+        .card { background: white; border-radius: 15px; padding: 25px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        .card h3 { color: #666; font-size: 0.9em; text-transform: uppercase; margin-bottom: 10px; }
+        .card .valor { font-size: 2.5em; font-weight: bold; }
+        .card.verde .valor { color: #27ae60; }
+        .card.azul .valor { color: #2980b9; }
+        .card.vermelho .valor { color: #e74c3c; }
+        .ultimos-pedidos { background: white; border-radius: 15px; padding: 25px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        .ultimos-pedidos h2 { margin-bottom: 20px; color: #1a1a2e; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #eee; }
+        th { color: #666; font-weight: bold; }
+        .status { padding: 5px 10px; border-radius: 20px; font-size: 0.85em; font-weight: bold; }
+        .status.pendente { background: #ffeaa7; color: #d63031; }
+        .status.concluido { background: #55efc4; color: #00b894; }
+    </style>
+</head>
+<body>
+    <div class="sidebar">
+        <h2>🍔 Painel Admin</h2>
+        <a href="/admin/dashboard" class="ativo">📊 Dashboard</a>
+        <a href="/admin/pedidos">🛒 Pedidos</a>
+        <a href="/admin/produtos">📝 Produtos</a>
+        <a href="/admin/estoque">📦 Estoque</a>
+        <a href="/admin/caixa">💰 Caixa</a>
+        <a href="/admin/venda-rapida">⚡ PDV</a>
+        <a href="/admin/config">⚙️ Config</a>
+    </div>
+    <div class="main">
+        <div class="header">
+            <h1>📊 Dashboard</h1>
+            <button class="btn-sair" onclick="sair()">🚪 Sair</button>
+        </div>
+        <div class="cards">
+            <div class="card verde">
+                <h3>💵 Vendas Hoje</h3>
+                <div class="valor" id="vendasHoje">R$ 0,00</div>
+            </div>
+            <div class="card azul">
+                <h3>🛒 Pedidos Hoje</h3>
+                <div class="valor" id="qtdPedidos">0</div>
+            </div>
+            <div class="card vermelho">
+                <h3>⚠️ Alertas Estoque</h3>
+                <div class="valor" id="alertasEstoque">0</div>
+            </div>
+        </div>
+        <div class="ultimos-pedidos">
+            <h2>🕐 Últimos Pedidos</h2>
+            <table>
+                <thead><tr><th>#</th><th>Cliente</th><th>Total</th><th>Pagamento</th><th>Status</th><th>Data</th></tr></thead>
+                <tbody id="tabelaPedidos"><tr><td colspan="6" style="text-align:center;">Carregando...</td></tr></tbody>
+            </table>
+        </div>
+    </div>
+    <script>
+        if (sessionStorage.getItem('admin_token') !== 'admin_autenticado') { window.location.href = '/admin'; }
+        async function carregarDashboard() {
+            try {
+                const res = await fetch('/api/admin/dashboard');
+                const dados = await res.json();
+                document.getElementById('vendasHoje').textContent = 'R$ ' + dados.vendas_hoje.toFixed(2);
+                document.getElementById('qtdPedidos').textContent = dados.qtd_pedidos;
+                document.getElementById('alertasEstoque').textContent = dados.alertas_estoque;
+            } catch (erro) { console.error('Erro:', erro); }
+        }
+        async function carregarUltimosPedidos() {
+            try {
+                const res = await fetch('/api/admin/pedidos');
+                const pedidos = await res.json();
+                const tbody = document.getElementById('tabelaPedidos');
+                const ultimos = pedidos.slice(0, 10);
+                tbody.innerHTML = ultimos.map(p => `
+                    <tr>
+                        <td>#${p.id}</td>
+                        <td>${p.cliente_nome || 'Balcão'}</td>
+                        <td>R$ ${p.total.toFixed(2)}</td>
+                        <td>${p.forma_pagamento || '-'}</td>
+                        <td><span class="status ${p.status || 'pendente'}">${p.status || 'pendente'}</span></td>
+                        <td>${new Date(p.data_hora).toLocaleString('pt-BR')}</td>
+                    </tr>`).join('');
+            } catch (erro) { console.error('Erro:', erro); }
+        }
+        function sair() { sessionStorage.removeItem('admin_token'); window.location.href = '/admin'; }
+        carregarDashboard();
+        carregarUltimosPedidos();
+        setInterval(() => { carregarDashboard(); carregarUltimosPedidos(); }, 30000);
+    </script>
+</body>
+</html>

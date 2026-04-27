@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Venda Rápida - PDV</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', sans-serif; background: #f5f5f5; display: flex; min-height: 100vh; }
+        .sidebar { width: 250px; background: #1a1a2e; color: white; padding: 20px; position: fixed; height: 100vh; left: 0; top: 0; }
+        .sidebar h2 { color: #e74c3c; margin-bottom: 30px; font-size: 1.3em; }
+        .sidebar a { display: block; color: #ccc; text-decoration: none; padding: 12px 15px; border-radius: 10px; margin-bottom: 5px; }
+        .sidebar a:hover, .sidebar a.ativo { background: #e74c3c; color: white; }
+        .main { margin-left: 250px; padding: 20px; flex: 1; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .btn-sair { background: #e74c3c; color: white; border: none; padding: 10px 20px; border-radius: 10px; cursor: pointer; }
+        
+        .pdv-container { display: grid; grid-template-columns: 1fr 350px; gap: 20px; }
+        .produtos-pdv { background: white; border-radius: 15px; padding: 20px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        .carrinho-pdv { background: white; border-radius: 15px; padding: 20px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); position: sticky; top: 20px; height: fit-content; }
+        
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+        .form-group { display: flex; flex-direction: column; }
+        .form-group label { margin-bottom: 3px; font-weight: bold; color: #666; font-size: 0.8em; }
+        .form-group input, .form-group select { padding: 10px; border: 2px solid #ddd; border-radius: 8px; font-size: 0.95em; }
+        
+        .categorias-pdv { display: flex; gap: 8px; margin: 15px 0; overflow-x: auto; padding-bottom: 10px; flex-wrap: wrap; }
+        .cat-btn { padding: 8px 16px; border: 2px solid #e74c3c; background: white; border-radius: 20px; cursor: pointer; white-space: nowrap; font-weight: bold; font-size: 0.85em; }
+        .cat-btn.ativa { background: #e74c3c; color: white; }
+        
+        .produtos-grid-pdv { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; max-height: 500px; overflow-y: auto; }
+        .produto-btn { padding: 12px; border: 2px solid #ddd; border-radius: 10px; cursor: pointer; text-align: center; transition: all 0.2s; background: white; font-size: 0.85em; }
+        .produto-btn:hover { border-color: #27ae60; background: #d5f5e3; transform: scale(1.03); }
+        .produto-btn:active { background: #27ae60; color: white; }
+        
+        .item-carrinho { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #eee; font-size: 0.9em; }
+        .btn-qtd { background: #ddd; border: none; width: 25px; height: 25px; border-radius: 50%; cursor: pointer; font-weight: bold; font-size: 1.1em; }
+        .btn-remover { background: #e74c3c; color: white; border: none; padding: 3px 8px; border-radius: 5px; cursor: pointer; font-size: 0.8em; }
+        
+        .total-pdv { font-size: 1.8em; font-weight: bold; color: #27ae60; text-align: right; margin: 15px 0; }
+        .btn-finalizar { background: #27ae60; color: white; border: none; padding: 18px; width: 100%; border-radius: 12px; font-size: 1.2em; font-weight: bold; cursor: pointer; }
+        .btn-finalizar:hover { background: #219a52; }
+        
+        .venda-sucesso { background: #d5f5e3; border: 2px solid #27ae60; border-radius: 10px; padding: 15px; margin-top: 15px; text-align: center; display: none; }
+        .venda-sucesso h3 { color: #27ae60; }
+        
+        @media (max-width: 900px) {
+            .pdv-container { grid-template-columns: 1fr; }
+            .sidebar { width: 200px; }
+            .main { margin-left: 200px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="sidebar">
+        <h2>🍔 Painel PDV</h2>
+        <a href="/admin/dashboard">📊 Dashboard</a>
+        <a href="/admin/pedidos">🛒 Pedidos</a>
+        <a href="/admin/produtos">📝 Produtos</a>
+        <a href="/admin/estoque">📦 Estoque</a>
+        <a href="/admin/caixa">💰 Caixa</a>
+        <a href="/admin/venda-rapida" class="ativo">⚡ PDV</a>
+        <a href="/admin/config">⚙️ Config</a>
+    </div>
+
+    <div class="main">
+        <div class="header">
+            <h1>⚡ Ponto de Venda (PDV)</h1>
+            <button class="btn-sair" onclick="sair()">🚪 Sair</button>
+        </div>
+
+        <div class="pdv-container">
+            <div class="produtos-pdv">
+                <div class="categorias-pdv" id="categoriasPdv"></div>
+                <div class="produtos-grid-pdv" id="produtosPdv">Carregando produtos...</div>
+            </div>
+
+            <div class="carrinho-pdv">
+                <h3>🛒 Carrinho</h3>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>👤 Cliente</label>
+                        <input type="text" id="clienteVenda" placeholder="Nome ou Balcão">
+                    </div>
+                    <div class="form-group">
+                        <label>💳 Pagamento</label>
+                        <select id="pagamentoVenda">
+                            <option>Dinheiro</option><option>Cartão</option><option>Pix</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group" style="margin-bottom:10px;">
+                    <label>📝 Obs</label>
+                    <input type="text" id="obsVenda" placeholder="Opcional...">
+                </div>
+                
+                <div id="itensCarrinho" style="min-height:100px;">
+                    <p style="color:#999;text-align:center;">Nenhum item</p>
+                </div>
+                
+                <div class="total-pdv">R$ <span id="totalPdv">0,00</span></div>
+                
+                <button class="btn-finalizar" onclick="finalizarVenda()">
+                    💰 FINALIZAR VENDA
+                </button>
+                
+                <div class="venda-sucesso" id="vendaSucesso">
+                    <h3>✅ Venda #<span id="idVenda">--</span></h3>
+                    <p>Total: R$ <span id="valorVenda">0,00</span></p>
+                    <button onclick="imprimirVenda()" style="background:#1a1a2e;color:white;border:none;padding:10px;border-radius:8px;margin-top:10px;cursor:pointer;width:100%;">🖨️ Imprimir Comanda</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        if (sessionStorage.getItem('admin_token') !== 'admin_autenticado') { window.location.href = '/admin'; }
+
+        let produtos = [];
+        let carrinho = [];
+
+        async function carregarProdutos() {
+            try {
+                const res = await fetch('/api/admin/produtos');
+                const data = await res.json();
+                produtos = data;
+                
+                const cats = [...new Set(produtos.map(p => p.categoria))];
+                document.getElementById('categoriasPdv').innerHTML = 
+                    '<button class="cat-btn ativa" onclick="filtrarCat(\'todos\', this)">TODOS (' + produtos.length + ')</button>' +
+                    cats.map(c => `<button class="cat-btn" onclick="filtrarCat('${c}', this)">${c}</button>`).join('');
+                
+                renderizarProdutos(produtos);
+            } catch (erro) {
+                console.error('Erro:', erro);
+                document.getElementById('produtosPdv').innerHTML = 'Erro ao carregar produtos';
+            }
+        }
+
+        function filtrarCat(cat, btn) {
+            document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('ativa'));
+            btn.classList.add('ativa');
+            const filtrados = cat === 'todos' ? produtos : produtos.filter(p => p.categoria === cat);
+            renderizarProdutos(filtrados);
+        }
+
+        function renderizarProdutos(lista) {
+            const disponiveis = lista.filter(p => p.disponivel && p.estoque_atual > 0);
+            
+            if (disponiveis.length === 0) {
+                document.getElementById('produtosPdv').innerHTML = '<p style="text-align:center;color:#999;">Nenhum produto disponível</p>';
+                return;
+            }
+            
+            document.getElementById('produtosPdv').innerHTML = disponiveis.map(p => `
+                <button class="produto-btn" onclick="addCarrinho(${p.id}, '${p.nome.replace(/'/g, "\\'")}', ${p.preco})">
+                    <strong>${p.nome}</strong><br>
+                    R$ ${p.preco.toFixed(2)}<br>
+                    <small>Est: ${p.estoque_atual}</small>
+                </button>
+            `).join('');
+        }
+
+        function addCarrinho(id, nome, preco) {
+            const item = carrinho.find(i => i.id === id);
+            if (item) { item.quantidade++; }
+            else { carrinho.push({id, nome, preco, quantidade: 1}); }
+            atualizarCarrinho();
+        }
+
+        function removerItem(index) { carrinho.splice(index, 1); atualizarCarrinho(); }
+
+        function alterarQtd(index, delta) {
+            carrinho[index].quantidade += delta;
+            if (carrinho[index].quantidade <= 0) carrinho.splice(index, 1);
+            atualizarCarrinho();
+        }
+
+        function atualizarCarrinho() {
+            const div = document.getElementById('itensCarrinho');
+            if (carrinho.length === 0) {
+                div.innerHTML = '<p style="color:#999;text-align:center;">Nenhum item</p>';
+            } else {
+                div.innerHTML = carrinho.map((item, i) => `
+                    <div class="item-carrinho">
+                        <div>
+                            <button class="btn-qtd" onclick="alterarQtd(${i}, -1)">-</button>
+                            <strong>${item.quantidade}x</strong>
+                            <button class="btn-qtd" onclick="alterarQtd(${i}, 1)">+</button>
+                            ${item.nome}
+                        </div>
+                        <div>
+                            R$ ${(item.preco * item.quantidade).toFixed(2)}
+                            <button class="btn-remover" onclick="removerItem(${i})">X</button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+            const total = carrinho.reduce((s, i) => s + (i.preco * i.quantidade), 0);
+            document.getElementById('totalPdv').textContent = total.toFixed(2);
+        }
+
+        async function finalizarVenda() {
+            if (carrinho.length === 0) { alert('Adicione itens!'); return; }
+            
+            const res = await fetch('/api/venda-rapida', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    cliente: document.getElementById('clienteVenda').value || 'Balcão',
+                    telefone: '',
+                    pagamento: document.getElementById('pagamentoVenda').value,
+                    observacao: document.getElementById('obsVenda').value,
+                    itens: carrinho
+                })
+            });
+            const data = await res.json();
+            document.getElementById('idVenda').textContent = data.pedido_id;
+            document.getElementById('valorVenda').textContent = data.total.toFixed(2);
+            document.getElementById('vendaSucesso').style.display = 'block';
+            carrinho = [];
+            atualizarCarrinho();
+            carregarProdutos();
+        }
+
+        // 👇 FUNÇÃO NOVA DE IMPRESSÃO 👇
+        function imprimirVenda() {
+            const id = document.getElementById('idVenda').textContent;
+            if (id && id !== '--') {
+                const win = window.open('/api/imprimir/pedido/' + id, '_blank');
+                win.onload = function() { win.print(); };
+            }
+        }
+
+        function sair() { sessionStorage.removeItem('admin_token'); window.location.href = '/admin'; }
+
+        carregarProdutos();
+    </script>
+</body>
+</html>

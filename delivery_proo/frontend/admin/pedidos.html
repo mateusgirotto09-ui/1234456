@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pedidos - Admin</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', sans-serif; background: #f5f5f5; display: flex; min-height: 100vh; }
+        .sidebar { width: 250px; background: #1a1a2e; color: white; padding: 20px; position: fixed; height: 100vh; left: 0; top: 0; }
+        .sidebar h2 { color: #e74c3c; margin-bottom: 30px; }
+        .sidebar a { display: block; color: #ccc; text-decoration: none; padding: 12px 15px; border-radius: 10px; margin-bottom: 5px; }
+        .sidebar a:hover, .sidebar a.ativo { background: #e74c3c; color: white; }
+        .main { margin-left: 250px; padding: 30px; flex: 1; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 10px; }
+        .btn-sair { background: #e74c3c; color: white; border: none; padding: 10px 20px; border-radius: 10px; cursor: pointer; }
+        
+        .status-tabs { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+        .status-tab { padding: 10px 20px; border: 2px solid #ddd; border-radius: 25px; cursor: pointer; font-weight: bold; background: white; }
+        .status-tab.ativa { background: #e74c3c; color: white; border-color: #e74c3c; }
+        .status-tab .contador { background: rgba(0,0,0,0.2); padding: 2px 8px; border-radius: 10px; font-size: 0.8em; margin-left: 5px; }
+        
+        .pedidos-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 20px; }
+        .pedido-card { background: white; border-radius: 15px; padding: 20px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); border-left: 5px solid #f39c12; }
+        .pedido-card.novo { border-left-color: #e74c3c; animation: pulse 2s infinite; }
+        .pedido-card.preparando { border-left-color: #3498db; }
+        .pedido-card.pronto { border-left-color: #27ae60; }
+        .pedido-card.cancelado { border-left-color: #95a5a6; opacity: 0.7; }
+        
+        @keyframes pulse { 0%, 100% { box-shadow: 0 5px 15px rgba(0,0,0,0.1); } 50% { box-shadow: 0 5px 30px rgba(231,76,60,0.4); } }
+        
+        .pedido-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; padding-bottom: 10px; border-bottom: 1px solid #eee; }
+        .pedido-numero { font-size: 1.3em; font-weight: bold; color: #1a1a2e; }
+        .pedido-status { padding: 5px 15px; border-radius: 20px; font-weight: bold; font-size: 0.85em; }
+        .status-pendente { background: #ffeaa7; color: #d63031; }
+        .status-preparando { background: #74b9ff; color: #0984e3; }
+        .status-pronto { background: #55efc4; color: #00b894; }
+        .status-entregue { background: #dfe6e9; color: #636e72; }
+        .status-cancelado { background: #fab1a0; color: #d63031; }
+        
+        .pedido-total { font-size: 1.4em; font-weight: bold; color: #27ae60; text-align: right; margin-bottom: 10px; }
+        .pedido-info { color: #999; font-size: 0.9em; margin-bottom: 15px; }
+        .pedido-acoes { display: flex; gap: 10px; flex-wrap: wrap; }
+        .btn-acao { flex: 1; padding: 8px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 0.9em; transition: transform 0.2s; min-width: 80px; }
+        .btn-acao:hover { transform: scale(1.03); }
+        .btn-preparar { background: #3498db; color: white; }
+        .btn-pronto { background: #27ae60; color: white; }
+        .btn-entregue { background: #636e72; color: white; }
+        .btn-imprimir { background: #1a1a2e; color: white; }
+        .btn-cancelar { background: #e74c3c; color: white; }
+        
+        .alerta-novo { position: fixed; top: 20px; right: 20px; background: #e74c3c; color: white; padding: 15px 25px; border-radius: 10px; font-weight: bold; z-index: 1000; display: none; cursor: pointer; animation: slideIn 0.5s ease; }
+        @keyframes slideIn { from { transform: translateX(300px); } to { transform: translateX(0); } }
+        
+        .auto-refresh { display: flex; align-items: center; gap: 5px; font-size: 0.85em; color: #666; }
+        
+        @media (max-width: 768px) {
+            .pedidos-grid { grid-template-columns: 1fr; }
+            .sidebar { width: 200px; }
+            .main { margin-left: 200px; }
+        }
+    </style>
+</head>
+<body>
+    <audio id="somNovoPedido" preload="auto" style="display:none;"></audio>
+
+    <div class="alerta-novo" id="alertaNovoPedido" onclick="document.getElementById('alertaNovoPedido').style.display='none'">
+        🔔 NOVO PEDIDO! Clique para fechar
+    </div>
+
+    <div class="sidebar">
+        <h2>🍔 Painel Admin</h2>
+        <a href="/admin/dashboard">📊 Dashboard</a>
+        <a href="/admin/pedidos" class="ativo">🛒 Pedidos</a>
+        <a href="/admin/produtos">📝 Produtos</a>
+        <a href="/admin/estoque">📦 Estoque</a>
+        <a href="/admin/caixa">💰 Caixa</a>
+        <a href="/admin/venda-rapida">⚡ PDV</a>
+        <a href="/admin/config">⚙️ Config</a>
+    </div>
+
+    <div class="main">
+        <div class="header">
+            <h1>🛒 Pedidos em Tempo Real</h1>
+            <div style="display:flex;align-items:center;gap:15px;">
+                <label class="auto-refresh">
+                    <input type="checkbox" id="autoImprimir"> Imprimir automático
+                </label>
+                <button class="btn-sair" onclick="sair()">🚪 Sair</button>
+            </div>
+        </div>
+
+        <div class="status-tabs">
+            <div class="status-tab ativa" onclick="filtrarStatus('todos', this)">📋 Todos <span class="contador" id="contTodos">0</span></div>
+            <div class="status-tab" onclick="filtrarStatus('pendente', this)">🆕 Novos <span class="contador" id="contPendente">0</span></div>
+            <div class="status-tab" onclick="filtrarStatus('preparando', this)">🍳 Preparando <span class="contador" id="contPreparando">0</span></div>
+            <div class="status-tab" onclick="filtrarStatus('pronto', this)">✅ Prontos <span class="contador" id="contPronto">0</span></div>
+            <div class="status-tab" onclick="filtrarStatus('entregue', this)">🏠 Entregues <span class="contador" id="contEntregue">0</span></div>
+            <div class="status-tab" onclick="filtrarStatus('cancelado', this)">🗑️ Cancelados <span class="contador" id="contCancelado">0</span></div>
+        </div>
+
+        <div class="pedidos-grid" id="pedidosGrid"><p>Carregando pedidos...</p></div>
+    </div>
+
+    <script>
+        function verificarPopup() {
+            const testWin = window.open('', '_blank');
+            if (!testWin || testWin.closed) {
+                alert('⚠️ Pop-ups bloqueados!\n\nPara imprimir automaticamente, permita pop-ups neste site.\n\nClique no ícone 🔒 na barra de endereço → Configurações do site → Pop-ups → Permitir');
+            } else {
+                testWin.close();
+            }
+        }
+        verificarPopup();
+
+        if (sessionStorage.getItem('admin_token') !== 'admin_autenticado') { window.location.href = '/admin'; }
+
+        let todosPedidos = [];
+        let ultimoPedidoId = 0;
+        let statusFiltro = 'todos';
+
+        async function carregarPedidos() {
+            try {
+                const res = await fetch('/api/admin/pedidos');
+                todosPedidos = await res.json();
+                
+                document.getElementById('contTodos').textContent = todosPedidos.length;
+                document.getElementById('contPendente').textContent = todosPedidos.filter(p => p.status === 'pendente').length;
+                document.getElementById('contPreparando').textContent = todosPedidos.filter(p => p.status === 'preparando').length;
+                document.getElementById('contPronto').textContent = todosPedidos.filter(p => p.status === 'pronto').length;
+                document.getElementById('contEntregue').textContent = todosPedidos.filter(p => p.status === 'entregue').length;
+                document.getElementById('contCancelado').textContent = todosPedidos.filter(p => p.status === 'cancelado').length;
+                
+                if (todosPedidos.length > 0 && todosPedidos[0].id > ultimoPedidoId && ultimoPedidoId > 0) {
+                    document.getElementById('alertaNovoPedido').style.display = 'block';
+                    setTimeout(() => { document.getElementById('alertaNovoPedido').style.display = 'none'; }, 8000);
+                    tocarSom();
+                    if (document.getElementById('autoImprimir').checked) {
+                        setTimeout(() => { imprimirPedido(todosPedidos[0].id); }, 2000);
+                    }
+                }
+                
+                if (todosPedidos.length > 0) { ultimoPedidoId = todosPedidos[0].id; }
+                renderizarPedidos();
+            } catch (erro) { console.error('Erro:', erro); }
+        }
+
+        function filtrarStatus(status, btn) {
+            statusFiltro = status;
+            document.querySelectorAll('.status-tab').forEach(b => b.classList.remove('ativa'));
+            btn.classList.add('ativa');
+            renderizarPedidos();
+        }
+
+        function renderizarPedidos() {
+            const grid = document.getElementById('pedidosGrid');
+            const filtrados = statusFiltro === 'todos' ? todosPedidos : todosPedidos.filter(p => p.status === statusFiltro);
+            
+            if (filtrados.length === 0) {
+                grid.innerHTML = '<p style="text-align:center;color:#999;grid-column:1/-1;">Nenhum pedido</p>';
+                return;
+            }
+            
+            grid.innerHTML = filtrados.map(p => `
+                <div class="pedido-card ${p.status === 'pendente' ? 'novo' : ''} ${p.status || ''}">
+                    <div class="pedido-header">
+                        <span class="pedido-numero">#${p.id}</span>
+                        <span class="pedido-status status-${p.status || 'pendente'}">${p.status || 'pendente'}</span>
+                    </div>
+                    
+                    <div class="pedido-info">
+                        👤 ${p.cliente_nome || 'Balcão'}
+                        ${p.cliente_telefone ? '📱 ' + p.cliente_telefone : ''}<br>
+                        💳 ${p.forma_pagamento || '-'}
+                        ${p.observacao ? '<br>📝 ' + p.observacao : ''}
+                    </div>
+                    
+                    <div class="pedido-total">R$ ${p.total.toFixed(2)}</div>
+                    <small style="color:#999;">${new Date(p.data_hora).toLocaleString('pt-BR')}</small>
+                    
+                    <div class="pedido-acoes" style="margin-top:10px;">
+                        ${p.status === 'pendente' ? '<button class="btn-acao btn-preparar" onclick="mudarStatus('+p.id+', \'preparando\')">🍳 Preparar</button>' : ''}
+                        ${p.status === 'preparando' ? '<button class="btn-acao btn-pronto" onclick="mudarStatus('+p.id+', \'pronto\')">✅ Pronto</button>' : ''}
+                        ${p.status === 'pronto' ? '<button class="btn-acao btn-entregue" onclick="mudarStatus('+p.id+', \'entregue\')">🏠 Entregue</button>' : ''}
+                        ${p.status === 'pendente' || p.status === 'preparando' ? '<button class="btn-acao btn-cancelar" onclick="cancelarPedido('+p.id+')">🗑️ Cancelar</button>' : ''}
+                        <button class="btn-acao btn-imprimir" onclick="imprimirPedido(${p.id})">🖨️ Imprimir</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function mudarStatus(id, novoStatus) {
+            try {
+                await fetch('/api/admin/pedido/' + id + '/status', {
+                    method: 'PUT',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({status: novoStatus})
+                });
+                carregarPedidos();
+            } catch(erro) { alert('Erro ao atualizar status'); }
+        }
+
+        async function cancelarPedido(id) {
+            if (confirm('Tem certeza que deseja CANCELAR este pedido?')) {
+                await mudarStatus(id, 'cancelado');
+            }
+        }
+
+        function imprimirPedido(id) {
+            const win = window.open('/api/imprimir/pedido/' + id, '_blank');
+            if (win) {
+                win.onload = function() { win.print(); };
+            } else {
+                alert('⚠️ Pop-up bloqueado!\n\nPermita pop-ups para imprimir.');
+            }
+        }
+
+        function tocarSom() {
+            try {
+                const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                let bipCount = 0;
+                const totalBips = 4;
+                function playBip() {
+                    if (bipCount >= totalBips) { audioCtx.close(); return; }
+                    const oscillator = audioCtx.createOscillator();
+                    const gainNode = audioCtx.createGain();
+                    oscillator.connect(gainNode);
+                    gainNode.connect(audioCtx.destination);
+                    oscillator.frequency.value = 880;
+                    oscillator.type = 'square';
+                    gainNode.gain.value = 0.3;
+                    oscillator.start();
+                    setTimeout(() => {
+                        oscillator.stop();
+                        bipCount++;
+                        setTimeout(() => playBip(), 200);
+                    }, 150);
+                }
+                playBip();
+            } catch(e) {}
+        }
+
+        function sair() { sessionStorage.removeItem('admin_token'); window.location.href = '/admin'; }
+
+        carregarPedidos();
+        setInterval(carregarPedidos, 10000);
+    </script>
+</body>
+</html>

@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Produtos - Admin</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', sans-serif; background: #f5f5f5; display: flex; min-height: 100vh; }
+        .sidebar { width: 250px; background: #1a1a2e; color: white; padding: 20px; position: fixed; height: 100vh; left: 0; top: 0; }
+        .sidebar h2 { color: #e74c3c; margin-bottom: 30px; }
+        .sidebar a { display: block; color: #ccc; text-decoration: none; padding: 12px 15px; border-radius: 10px; margin-bottom: 5px; }
+        .sidebar a:hover, .sidebar a.ativo { background: #e74c3c; color: white; }
+        .main { margin-left: 250px; padding: 30px; flex: 1; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
+        .btn-sair { background: #e74c3c; color: white; border: none; padding: 10px 20px; border-radius: 10px; cursor: pointer; }
+        .btn-salvar { background: #27ae60; color: white; border: none; padding: 12px 30px; border-radius: 10px; cursor: pointer; font-size: 1em; }
+        .form-card { background: white; border-radius: 15px; padding: 25px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); margin-bottom: 30px; }
+        .form-card h2 { margin-bottom: 20px; color: #1a1a2e; }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px; }
+        .form-group { display: flex; flex-direction: column; }
+        .form-group label { margin-bottom: 5px; font-weight: bold; color: #666; font-size: 0.9em; }
+        .form-group input, .form-group select, .form-group textarea { padding: 10px; border: 2px solid #ddd; border-radius: 8px; font-size: 1em; }
+        .form-group input:focus { border-color: #e74c3c; outline: none; }
+        table { width: 100%; border-collapse: collapse; background: white; border-radius: 15px; overflow: hidden; box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        th, td { padding: 12px 15px; text-align: left; border-bottom: 1px solid #eee; }
+        th { background: #1a1a2e; color: white; }
+        tr:hover { background: #f8f9fa; }
+        .btn-editar { background: #2980b9; color: white; border: none; padding: 5px 15px; border-radius: 5px; cursor: pointer; margin-right: 5px; }
+        .btn-excluir { background: #e74c3c; color: white; border: none; padding: 5px 15px; border-radius: 5px; cursor: pointer; }
+        .badge { padding: 3px 10px; border-radius: 10px; font-size: 0.8em; font-weight: bold; }
+        .badge-sim { background: #55efc4; color: #00b894; }
+        .badge-nao { background: #fab1a0; color: #d63031; }
+        @media (max-width: 768px) { .form-row { grid-template-columns: 1fr; } .sidebar { width: 200px; } .main { margin-left: 200px; } }
+    </style>
+</head>
+<body>
+    <div class="sidebar">
+        <h2>🍔 Painel Admin</h2>
+        <a href="/admin/dashboard">📊 Dashboard</a>
+        <a href="/admin/pedidos">🛒 Pedidos</a>
+        <a href="/admin/produtos" class="ativo">📝 Produtos</a>
+        <a href="/admin/estoque">📦 Estoque</a>
+        <a href="/admin/caixa">💰 Caixa</a>
+        <a href="/admin/venda-rapida">⚡ PDV</a>
+        <a href="/admin/config">⚙️ Config</a>
+    </div>
+    <div class="main">
+        <div class="header">
+            <h1>📝 Gerenciar Produtos</h1>
+            <button class="btn-sair" onclick="sair()">🚪 Sair</button>
+        </div>
+        <div class="form-card">
+            <h2 id="formTitulo">➕ Novo Produto</h2>
+            <input type="hidden" id="produtoId">
+            <div class="form-row">
+                <div class="form-group"><label>Nome do Produto *</label><input type="text" id="nome" placeholder="Ex: Xis Bacon"></div>
+                <div class="form-group"><label>Categoria *</label><select id="categoria"><option>Xis</option><option>Torradas</option><option>Bebidas</option><option>Frango Assado</option><option>Porções</option><option>Outros</option></select></div>
+            </div>
+            <div class="form-group" style="margin-bottom:15px;"><label>Descrição</label><textarea id="descricao" rows="2" placeholder="Descreva o produto..."></textarea></div>
+            <div class="form-row">
+                <div class="form-group"><label>Preço (R$) *</label><input type="number" id="preco" placeholder="25.00" step="0.01"></div>
+                <div class="form-group"><label>Estoque Atual</label><input type="number" id="estoque" placeholder="50" value="0"></div>
+                <div class="form-group"><label>Estoque Mínimo</label><input type="number" id="estoqueMinimo" placeholder="5" value="5"></div>
+            </div>
+            <button class="btn-salvar" onclick="salvarProduto()">💾 Salvar Produto</button>
+            <button style="background:#95a5a6; color:white; border:none; padding:12px 20px; border-radius:10px; cursor:pointer; margin-left:10px;" onclick="limparForm()">🗑️ Limpar</button>
+        </div>
+        <h2 style="margin-bottom:15px;">📋 Produtos Cadastrados</h2>
+        <div style="overflow-x:auto;">
+            <table>
+                <thead><tr><th>ID</th><th>Nome</th><th>Categoria</th><th>Preço</th><th>Estoque</th><th>Disponível</th><th>Ações</th></tr></thead>
+                <tbody id="tabelaProdutos"><tr><td colspan="7" style="text-align:center;">Carregando...</td></tr></tbody>
+            </table>
+        </div>
+    </div>
+    <script>
+        if (sessionStorage.getItem('admin_token') !== 'admin_autenticado') { window.location.href = '/admin'; }
+
+        async function carregarProdutos() {
+            try {
+                const res = await fetch('/api/admin/produtos');
+                const produtos = await res.json();
+                const tbody = document.getElementById('tabelaProdutos');
+                
+                if (produtos.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;">Nenhum produto cadastrado</td></tr>';
+                    return;
+                }
+                
+                tbody.innerHTML = produtos.map(p => `
+                    <tr>
+                        <td>#${p.id}</td>
+                        <td><strong>${p.nome}</strong></td>
+                        <td><span class="badge" style="background:#dfe6e9;">${p.categoria}</span></td>
+                        <td>R$ ${p.preco.toFixed(2)}</td>
+                        <td>${p.estoque_atual}</td>
+                        <td><span class="badge ${p.disponivel ? 'badge-sim' : 'badge-nao'}">${p.disponivel ? 'Sim' : 'Não'}</span></td>
+                        <td>
+                            <button class="btn-editar" onclick="editarProduto(${p.id}, '${p.nome.replace(/'/g, "\\'")}', '${(p.descricao || '').replace(/'/g, "\\'")}', ${p.preco}, '${p.categoria}', ${p.estoque_atual}, ${p.estoque_minimo})">✏️</button>
+                            <button class="btn-excluir" onclick="excluirProduto(${p.id})">🗑️</button>
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (erro) {
+                console.error('Erro ao carregar produtos:', erro);
+                document.getElementById('tabelaProdutos').innerHTML = '<tr><td colspan="7" style="text-align:center;color:red;">Erro ao carregar</td></tr>';
+            }
+        }
+
+        function editarProduto(id, nome, descricao, preco, categoria, estoque, minimo) {
+            document.getElementById('formTitulo').textContent = '✏️ Editar Produto';
+            document.getElementById('produtoId').value = id;
+            document.getElementById('nome').value = nome;
+            document.getElementById('descricao').value = descricao;
+            document.getElementById('preco').value = preco;
+            document.getElementById('categoria').value = categoria;
+            document.getElementById('estoque').value = estoque;
+            document.getElementById('estoqueMinimo').value = minimo;
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        async function salvarProduto() {
+            const id = document.getElementById('produtoId').value;
+            const nome = document.getElementById('nome').value;
+            const preco = document.getElementById('preco').value;
+            
+            if (!nome || !preco) { alert('Preencha nome e preço!'); return; }
+            
+            const dados = {
+                nome: nome,
+                descricao: document.getElementById('descricao').value,
+                preco: parseFloat(preco),
+                categoria: document.getElementById('categoria').value,
+                estoque: parseInt(document.getElementById('estoque').value) || 0,
+                estoque_minimo: parseInt(document.getElementById('estoqueMinimo').value) || 5,
+                disponivel: 1
+            };
+            
+            const url = id ? '/api/admin/produtos/' + id : '/api/admin/produtos';
+            const method = id ? 'PUT' : 'POST';
+            
+            try {
+                const res = await fetch(url, {
+                    method: method,
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(dados)
+                });
+                
+                if (res.ok) {
+                    limparForm();
+                    carregarProdutos();
+                    alert('✅ Produto salvo com sucesso!');
+                } else {
+                    alert('❌ Erro ao salvar produto');
+                }
+            } catch (erro) {
+                console.error('Erro:', erro);
+                alert('❌ Erro ao salvar produto');
+            }
+        }
+
+        async function excluirProduto(id) {
+            if (confirm('Tem certeza que deseja excluir este produto?')) {
+                try {
+                    const res = await fetch('/api/admin/produtos/' + id, { method: 'DELETE' });
+                    if (res.ok) {
+                        carregarProdutos();
+                        alert('✅ Produto excluído!');
+                    }
+                } catch (erro) {
+                    alert('❌ Erro ao excluir');
+                }
+            }
+        }
+
+        function limparForm() {
+            document.getElementById('formTitulo').textContent = '➕ Novo Produto';
+            document.getElementById('produtoId').value = '';
+            document.getElementById('nome').value = '';
+            document.getElementById('descricao').value = '';
+            document.getElementById('preco').value = '';
+            document.getElementById('estoque').value = '0';
+            document.getElementById('estoqueMinimo').value = '5';
+        }
+
+        function sair() {
+            sessionStorage.removeItem('admin_token');
+            window.location.href = '/admin';
+        }
+
+        // CARREGA OS PRODUTOS AO INICIAR
+        carregarProdutos();
+    </script>
+</body>
+</html>

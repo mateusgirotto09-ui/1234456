@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Frango Assado - Encomendas</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <style>
+        .frango-hero {
+            background: linear-gradient(135deg, #e74c3c, #c0392b);
+            color: white; text-align: center; padding: 40px 20px;
+            border-radius: 20px; margin: 20px;
+        }
+        .frango-hero h1 { font-size: 2.5em; }
+        .frango-hero .data { font-size: 1.5em; margin: 10px 0; }
+        .contador { font-size: 3em; font-weight: bold; color: #FFD23F; }
+        .info-box { background: white; border-radius: 15px; padding: 25px; margin: 20px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        .btn-encomendar { background: #27ae60; color: white; border: none; padding: 20px; width: 100%; border-radius: 15px; font-size: 1.3em; font-weight: bold; cursor: pointer; margin-top: 20px; }
+        .btn-encomendar:disabled { background: #95a5a6; cursor: not-allowed; }
+        .codigo-retirada { background: #1a1a2e; color: #FFD23F; text-align: center; padding: 20px; border-radius: 15px; font-size: 2em; font-weight: bold; letter-spacing: 5px; margin: 20px 0; }
+        .modal { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.8); z-index: 1000; justify-content: center; align-items: center; }
+        .modal.ativo { display: flex; }
+        .modal-conteudo { background: white; border-radius: 20px; padding: 30px; width: 95%; max-width: 500px; max-height: 85vh; overflow-y: auto; }
+    </style>
+</head>
+<body>
+    <div class="frango-hero">
+        <h1>🍗 FRANGO ASSADO</h1>
+        <p class="data">Retirada: <strong>SÁBADO 19h</strong></p>
+        <p>Vagas restantes:</p>
+        <div class="contador" id="vagasRestantes">--</div>
+    </div>
+
+    <div class="info-box">
+        <h2>📋 Como funciona:</h2>
+        <p>1. Escolha quantos frangos deseja</p>
+        <p>2. Preencha seus dados</p>
+        <p>3. Pague via PIX</p>
+        <p>4. Receba seu <strong>CÓDIGO DE RETIRADA</strong></p>
+        <p>5. No sábado, informe o código na retirada!</p>
+    </div>
+
+    <div class="info-box">
+        <h2>🍗 Encomendar Agora</h2>
+        <div class="form-group">
+            <label>Quantos frangos?</label>
+            <select id="qtdFrangos">
+                <option value="1">1 Frango - R$ 45,00</option>
+                <option value="2">2 Frangos - R$ 90,00</option>
+                <option value="3">3 Frangos - R$ 135,00</option>
+                <option value="4">4 Frangos - R$ 180,00</option>
+                <option value="5">5 Frangos - R$ 225,00</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>Seu Nome</label>
+            <input type="text" id="nomeCliente" placeholder="Nome completo">
+        </div>
+        <div class="form-group">
+            <label>WhatsApp</label>
+            <input type="tel" id="telefoneCliente" placeholder="(51) 99999-9999">
+        </div>
+        <div class="form-group">
+            <label>Observação</label>
+            <input type="text" id="obsCliente" placeholder="Ex: Com polenta...">
+        </div>
+        <button class="btn-encomendar" id="btnEncomendar" onclick="encomendar()">
+            🔒 RESERVAR E PAGAR VIA PIX
+        </button>
+    </div>
+
+    <div class="modal" id="modalConfirmacao">
+        <div class="modal-conteudo">
+            <h2>✅ Encomenda Confirmada!</h2>
+            <p style="text-align:center;">Pague via PIX:</p>
+            <p style="text-align:center;font-size:1.2em;"><strong>Chave: 51991730171</strong></p>
+            <p style="text-align:center;">Valor: R$ <span id="valorPix">45,00</span></p>
+            <div class="codigo-retirada">
+                CÓDIGO: <span id="codigoGerado">--</span>
+            </div>
+            <p style="text-align:center;color:#e74c3c;font-weight:bold;">
+                ⚠️ Anote seu código! Apresente na retirada!
+            </p>
+            <button class="btn-whatsapp" onclick="enviarComprovante()">
+                📱 Enviar comprovante via WhatsApp
+            </button>
+        </div>
+    </div>
+
+    <script>
+        async function carregarVagas() {
+            const res = await fetch('/api/frango/vagas');
+            const dados = await res.json();
+            const restantes = dados.total_vagas - dados.vendidos;
+            document.getElementById('vagasRestantes').textContent = restantes > 0 ? restantes : 'ESGOTADO';
+            if (restantes <= 0) {
+                document.getElementById('btnEncomendar').disabled = true;
+                document.getElementById('btnEncomendar').textContent = '🚫 ESGOTADO!';
+            }
+        }
+
+        async function encomendar() {
+            const nome = document.getElementById('nomeCliente').value;
+            const telefone = document.getElementById('telefoneCliente').value;
+            if (!nome || !telefone) { alert('Preencha nome e telefone!'); return; }
+            
+            const qtd = parseInt(document.getElementById('qtdFrangos').value);
+            const valor = qtd * 45.00;
+            
+            const res = await fetch('/api/frango/encomendar', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({nome, telefone, quantidade: qtd, valor, observacao: document.getElementById('obsCliente').value})
+            });
+            
+            const data = await res.json();
+            document.getElementById('valorPix').textContent = valor.toFixed(2);
+            document.getElementById('codigoGerado').textContent = '#' + data.encomenda_id;
+            document.getElementById('modalConfirmacao').classList.add('ativo');
+            carregarVagas();
+        }
+
+        function enviarComprovante() {
+            const codigo = document.getElementById('codigoGerado').textContent;
+            const valor = document.getElementById('valorPix').textContent;
+            const nome = document.getElementById('nomeCliente').value;
+            const msg = `🍗 *ENCOMENDA CONFIRMADA*\n\nCodigo: ${codigo}\nCliente: ${nome}\nValor: R$ ${valor}\nRetirada: SABADO 19h\n\n*Pague via PIX:* 51991730171`;
+            window.open(`https://wa.me/5551991730171?text=${encodeURIComponent(msg)}`, '_blank');
+        }
+
+        carregarVagas();
+    </script>
+</body>
+</html>

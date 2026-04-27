@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Acompanhar Pedido</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #1a1a2e, #16213e);
+            min-height: 100vh;
+            display: flex; justify-content: center; align-items: center;
+            padding: 20px;
+        }
+        .status-card {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            width: 100%;
+            max-width: 450px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        .status-card h1 { text-align: center; color: #1a1a2e; margin-bottom: 5px; font-size: 1.5em; }
+        .status-card .data { text-align: center; color: #999; font-size: 0.9em; margin-bottom: 25px; }
+        
+        .timeline { position: relative; padding-left: 30px; margin-bottom: 25px; }
+        .timeline::before {
+            content: '';
+            position: absolute;
+            left: 15px;
+            top: 0;
+            bottom: 0;
+            width: 3px;
+            background: #ddd;
+            border-radius: 2px;
+        }
+        .step { position: relative; margin-bottom: 25px; }
+        .step:last-child { margin-bottom: 0; }
+        
+        .step-icon {
+            position: absolute;
+            left: -30px;
+            width: 33px;
+            height: 33px;
+            border-radius: 50%;
+            background: #ddd;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            z-index: 1;
+        }
+        .step.concluido .step-icon { background: #27ae60; }
+        .step.atual .step-icon { background: #f39c12; animation: pulse-step 2s infinite; }
+        
+        @keyframes pulse-step {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(243,156,18,0.4); }
+            50% { box-shadow: 0 0 0 10px rgba(243,156,18,0); }
+        }
+        
+        .step-texto { font-weight: bold; color: #999; font-size: 0.95em; }
+        .step.concluido .step-texto { color: #27ae60; }
+        .step.atual .step-texto { color: #f39c12; font-size: 1.05em; }
+        
+        .step-hora { font-size: 0.8em; color: #bbb; margin-top: 2px; }
+        
+        .divider { border-top: 2px dashed #eee; margin: 20px 0; }
+        
+        .info-row { display: flex; justify-content: space-between; padding: 8px 0; color: #666; }
+        .info-row.total { font-size: 1.3em; font-weight: bold; color: #27ae60; margin-top: 10px; padding-top: 10px; border-top: 1px solid #eee; }
+        
+        .previsao {
+            background: #ffeaa7;
+            border-radius: 10px;
+            padding: 15px;
+            text-align: center;
+            margin: 20px 0;
+            font-weight: bold;
+            color: #d63031;
+        }
+        
+        .btn-cardapio {
+            display: block;
+            text-align: center;
+            background: linear-gradient(135deg, #e74c3c, #c0392b);
+            color: white;
+            text-decoration: none;
+            padding: 15px;
+            border-radius: 50px;
+            font-weight: bold;
+            margin-top: 15px;
+        }
+        
+        .erro { text-align: center; color: #e74c3c; padding: 50px; }
+    </style>
+</head>
+<body>
+    <div class="status-card" id="statusCard">
+        <h1>🍔 Pedido #<span id="pedidoId">--</span></h1>
+        <p class="data" id="pedidoData">Carregando...</p>
+        
+        <div class="timeline" id="timeline"></div>
+        
+        <div class="previsao" id="previsao" style="display:none;"></div>
+        <div class="divider"></div>
+        
+        <div id="itensPedido"></div>
+        <div class="info-row total">💰 Total: R$ <span id="pedidoTotal">--</span></div>
+        <div class="info-row">💳 Pagamento: <span id="pedidoPagamento">--</span></div>
+        
+        <a href="/" class="btn-cardapio">📋 Voltar ao Cardápio</a>
+    </div>
+
+    <script>
+        // Pega o ID do pedido da URL (/pedido/123)
+        const pedidoId = window.location.pathname.split('/').pop();
+
+        async function carregarStatus() {
+            try {
+                const res = await fetch('/api/pedido/' + pedidoId + '/status');
+                if (!res.ok) throw new Error('Pedido não encontrado');
+                
+                const pedido = await res.json();
+                
+                document.getElementById('pedidoId').textContent = pedido.id;
+                document.getElementById('pedidoData').textContent = new Date(pedido.data_hora).toLocaleString('pt-BR');
+                document.getElementById('pedidoTotal').textContent = pedido.total.toFixed(2);
+                document.getElementById('pedidoPagamento').textContent = pedido.forma_pagamento || '--';
+                
+                // Itens do pedido
+                document.getElementById('itensPedido').innerHTML = pedido.itens.map(i => `
+                    <div class="info-row">📋 ${i.quantidade}x ${i.nome}</div>
+                `).join('');
+                
+                // Timeline de status
+                const statusList = [
+                    { key: 'pendente', label: 'Pedido Confirmado', icon: '✅' },
+                    { key: 'preparando', label: 'Preparando', icon: '🍳' },
+                    { key: 'pronto', label: 'Pronto para Retirada', icon: '📦' },
+                    { key: 'entregue', label: 'Finalizado', icon: '🏁' }
+                ];
+                
+                const statusOrdem = ['pendente', 'preparando', 'pronto', 'entregue', 'cancelado'];
+                const statusAtual = pedido.status || 'pendente';
+                const indexAtual = statusOrdem.indexOf(statusAtual);
+                
+                if (statusAtual === 'cancelado') {
+                    document.getElementById('timeline').innerHTML = '<div style="text-align:center;color:#e74c3c;font-weight:bold;">❌ Pedido Cancelado</div>';
+                    document.getElementById('previsao').style.display = 'none';
+                } else {
+                    document.getElementById('timeline').innerHTML = statusList.map((s, i) => {
+                        let classe = '';
+                        if (i < indexAtual) classe = 'concluido';
+                        else if (i === indexAtual) classe = 'atual';
+                        
+                        const hora = i <= indexAtual ? pedido.data_hora : '';
+                        const horaFormatada = hora ? new Date(hora).toLocaleTimeString('pt-BR', {hour:'2-digit',minute:'2-digit'}) : '--:--';
+                        
+                        return `
+                            <div class="step ${classe}">
+                                <div class="step-icon">${s.icon}</div>
+                                <div class="step-texto">${s.label}</div>
+                                <div class="step-hora">${i <= indexAtual ? horaFormatada : '--:--'}</div>
+                            </div>`;
+                    }).join('');
+                    
+                    // Previsão
+                    if (indexAtual < 3 && statusAtual !== 'cancelado') {
+                        const tempos = ['30-40 min', '15-25 min', '5-10 min', '--'];
+                        document.getElementById('previsao').style.display = 'block';
+                        document.getElementById('previsao').innerHTML = `🚗 Previsão de entrega: <strong>${tempos[indexAtual]}</strong>`;
+                    }
+                }
+                
+            } catch(erro) {
+                document.getElementById('statusCard').innerHTML = '<div class="erro"><h2>❌ Pedido não encontrado</h2><p>Verifique o número do pedido.</p><a href="/" class="btn-cardapio">Voltar ao Cardápio</a></div>';
+            }
+        }
+
+        carregarStatus();
+        setInterval(carregarStatus, 10000); // Atualiza a cada 10 segundos
+    </script>
+</body>
+</html>
